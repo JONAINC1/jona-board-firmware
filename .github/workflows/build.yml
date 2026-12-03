@@ -101,6 +101,7 @@ jobs:
 
   publish-dev-builds:
     needs: [build-test, integration]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    # JONA fork: this job needs TRMNL's own keys, so it runs only in TRMNL's repository.
+    if: github.repository == 'usetrmnl/trmnl-firmware' && github.ref == 'refs/heads/main' && github.event_name == 'push'
     uses: ./.github/workflows/publish-dev-firmware.yml
     secrets: inherit

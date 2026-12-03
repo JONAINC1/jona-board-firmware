@@ -1,0 +1,77 @@
+name: jona-build
+
+# JONA's own build of the TRMNL X firmware (JONA Inc, D647 to D651).
+# Builds the TRMNL_X environment and records each file's SHA-256 in the run summary.
+# On a tag starting "jona-", it also publishes the files as a GitHub release of this public fork,
+# which is where JONA's board server takes them from and the investors' GPL source offer.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+    tags: ["jona-*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build-x:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install PlatformIO Core
+        run: pip install --upgrade platformio==6.1.19
+
+      - name: Build TRMNL_X
+        run: pio run -e TRMNL_X
+
+      - name: Collect the files and their SHA-256
+        run: |
+          mkdir out
+          cp .pio/build/TRMNL_X/firmware.bin out/trmnl-x-app.bin
+          if [ -f .pio/build/TRMNL_X/merged_firmware.bin ]; then
+            cp .pio/build/TRMNL_X/merged_firmware.bin out/trmnl-x-usb-flash.bin
+          fi
+          cd out
+          sha256sum *.bin | tee SHA256SUMS.txt
+          ls -l
+          {
+            echo "### TRMNL_X build of ${GITHUB_SHA}"
+            echo '```'
+            cat SHA256SUMS.txt
+            ls -l
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TRMNL_X-${{ github.sha }}
+          path: out/
+
+      - name: Publish a release (jona- tags only)
+        if: startsWith(github.ref, 'refs/tags/jona-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          {
+            echo "JONA build of the TRMNL X firmware, tag ${TAG}, commit ${GITHUB_SHA}."
+            echo
+            echo "- trmnl-x-app.bin: the program image a board takes over Wi-Fi from JONA's board server."
+            echo "- trmnl-x-usb-flash.bin: the full image for flashing by USB."
+            echo
+            echo "Based on TRMNL's firmware (https://github.com/usetrmnl/trmnl-firmware), GPL-3.0. Source: this repository at ${TAG}."
+            echo
+            echo 'SHA-256:'
+            echo '```'
+            cat out/SHA256SUMS.txt
+            echo '```'
+          } > notes.md
+          gh release create "$TAG" out/*.bin out/SHA256SUMS.txt --title "$TAG" --notes-file notes.md --prerelease
