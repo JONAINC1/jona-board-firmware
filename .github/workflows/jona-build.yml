@@ -2,14 +2,20 @@ name: jona-build
 
 # JONA's own build of the TRMNL X firmware (JONA Inc, D647 to D651).
 # Builds the TRMNL_X environment and records each file's SHA-256 in the run summary.
-# On a tag starting "jona-", it also publishes the files as a GitHub release of this public fork,
-# which is where JONA's board server takes them from and the investors' GPL source offer.
+# When a release whose tag starts "jona-" is published on this public fork (Mitch publishes it on
+# GitHub), the files are attached to that release: it is where Mitch downloads them for JONA's
+# board server, and the release's source is the investors' GPL source offer.
 
 on:
   workflow_dispatch:
   push:
     branches: ["main"]
-    tags: ["jona-*"]
+  release:
+    types: [published]
+
+concurrency:
+  group: jona-build-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -55,7 +61,7 @@ jobs:
           name: TRMNL_X-${{ github.sha }}
           path: out/
 
-      - name: Publish a release (jona- tags only)
+      - name: Attach the files to the release (jona- tags only)
         if: startsWith(github.ref, 'refs/tags/jona-')
         env:
           GH_TOKEN: ${{ github.token }}
@@ -74,4 +80,9 @@ jobs:
             cat out/SHA256SUMS.txt
             echo '```'
           } > notes.md
-          gh release create "$TAG" out/*.bin out/SHA256SUMS.txt --title "$TAG" --notes-file notes.md --prerelease
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/*.bin out/SHA256SUMS.txt --clobber
+            gh release edit "$TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" out/*.bin out/SHA256SUMS.txt --title "$TAG" --notes-file notes.md --prerelease
+          fi
