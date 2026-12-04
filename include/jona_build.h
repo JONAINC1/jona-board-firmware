@@ -6,6 +6,17 @@
 //
 // Included at the end of config.h, so each setting here replaces TRMNL's. Kept in one file so that
 // pulling a new TRMNL version into the fork touches as few of TRMNL's lines as possible.
+//
+// TRMNL's files that JONA_BUILD changes, each in an #ifdef JONA_BUILD block (check them at each merge):
+//   include/config.h                   includes this file
+//   lib/wificaptive/src/WifiCaptive.h  the setup network's name, JONA's setup page, the name's key
+//   lib/wificaptive/src/WebServer.cpp  serves JONA's setup page and gives it the owner's first name
+//   src/api-client/display.cpp         keeps what JONA's server sends; sends the JONA-Setup-Network header
+//   src/bl.cpp                         fetches JONA's offline and setup pictures
+//   src/message_screens.cpp            JONA's screens; no TRMNL logo or help codes
+//   src/status_screens.cpp             JONA's loading screen
+//   .clang-format-ignore               JONA's generated files
+// JONA's own code: include/jona_*.h, src/jona_*.cpp, lib/wificaptive/portal/jona/, scripts/jona/.
 
 // JONA's build number. The version the board reports keeps TRMNL's three numbers first ("1.8.20-j1"):
 // JONA's board server reads the first three numbers to know which X behaviour to expect (1.8.19 and
@@ -22,14 +33,27 @@
 
 // The board's name on the home network (DHCP), e.g. "JONA-Board-ABC123".
 #undef WIFI_CLIENT_HOSTNAME_PREFIX
-#define WIFI_CLIENT_HOSTNAME_PREFIX "JONA-Board"
+#define WIFI_CLIENT_HOSTNAME_PREFIX     "JONA-Board"
 
 // The setup network's name and page are set in lib/wificaptive/src/WifiCaptive.h ("JONA-Board-XXXXXX").
 
 // The owner's first name, sent by JONA's board server in /api/display as {"jona": {"name": "Don"}} and
 // kept on the board, so the setup page can greet them while the board is offline. An empty name clears it;
 // a server that sends no "jona" object leaves it as it is. Cleared by a reset, with the rest of "data".
-#define PREFERENCES_JONA_NAME       "jona_name"
-#define JONA_NAME_MAX_LENGTH        32
+#define PREFERENCES_JONA_NAME           "jona_name"
+#define JONA_NAME_MAX_LENGTH            32
+
+// The pictures the board shows when it can't reach Wi-Fi and while its setup network is open, sent by
+// JONA's board server in /api/display as {"jona": {"screens": {"id", "offline", "setup"}}} and kept in the
+// file system. They live in a folder: filesystem_purge_old_file() deletes root files older than 24 hours
+// but skips folders. An empty "id" withdraws them.
+#define JONA_OFFLINE_PICTURE            "/jona/offline.png"
+#define JONA_SETUP_PICTURE              "/jona/setup.png"
+#define JONA_PICTURE_MAX_BYTES          400000
+#define JONA_PICTURE_FS_MARGIN          65536
+#define JONA_SCREENS_MAX_TRIES          3
+#define PREFERENCES_JONA_SCREENS_ID     "jona_scr_id"
+#define PREFERENCES_JONA_SCREENS_TRY_ID "jona_scr_try"
+#define PREFERENCES_JONA_SCREENS_TRIES  "jona_scr_n"
 
 #endif // JONA_BUILD_H

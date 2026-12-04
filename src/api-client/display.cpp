@@ -8,6 +8,7 @@
 #include <services/http_retry_request.h>
 #include <trmnl_log.h>
 #ifdef JONA_BUILD
+#include <WifiCaptive.h>
 #include <jona_board.h>
 #endif
 extern RTC_DATA_ATTR int iPrevWakeTime; // total wake time of the last cycle (for statistics collection)
@@ -31,6 +32,10 @@ HttpHeaderList buildDisplayRequestHeaders(ApiDisplayInputs &inputs) {
   } else {
     Log_info("%s [%d] Sensor data not available", __FILE__, __LINE__);
   }
+#ifdef JONA_BUILD
+  // The board's setup network, so JONA's server can draw the code that joins a phone to it
+  headers.push_back({"JONA-Setup-Network", WifiCaptivePortal.getAPSSID()});
+#endif
 
   return headers;
 }
@@ -55,7 +60,7 @@ ApiDisplayResult fetchApiDisplay(ApiDisplayInputs &apiDisplayInputs) {
 
   auto apiResponse = parseResponse_apiDisplay(payload);
 #ifdef JONA_BUILD
-  if (apiResponse.outcome == ApiDisplayOutcome::Ok) jonaApplyDisplayPayload(payload);
+  if (apiResponse.outcome == ApiDisplayOutcome::Ok) jonaApplyDisplayPayload(payload, apiDisplayInputs);
 #endif
 
   if (apiResponse.outcome == ApiDisplayOutcome::DeserializationError) {

@@ -19,6 +19,10 @@
 #include <touchbar_actions.h>
 #endif
 
+#ifdef JONA_BUILD
+#include <jona_board.h>
+#endif
+
 // Fetches the screen from /api/display, shows it (or the error), then handles what the response asks for
 static void showScreen(bool should_show_error_now) {
   https_request_err_e request_result = downloadAndShow(battery_voltage);
@@ -26,6 +30,9 @@ static void showScreen(bool should_show_error_now) {
   showImageTooBigIfNeeded(request_result);
   applyRetryPolicy(request_result, should_show_error_now); // may sleep
   submitStoredLogs();
+#ifdef JONA_BUILD
+  jonaKeepScreensCurrent(); // JONA's offline and setup pictures, fetched only when the server changes them
+#endif
   showFriendlyIdIfUnregistered(request_result);
   resetIfRequested(request_result);
   updateFirmwareIfDue();

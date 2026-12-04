@@ -11,6 +11,10 @@
 #include "wifi_connect_qr.h"
 #include "wifi_failed_qr.h"
 
+#ifdef JONA_BUILD
+#include <jona_board.h> // JONA's build: JONA's screens, and no TRMNL logo or help codes
+#endif
+
 // Prints text centered across the screen at row y (-1 = the current row), then moves to the next row.
 // A template so it calls the same getStringBox()/println() overload the text's type always did.
 template <typename T> static void draw_centered_line(const T &text, int y) {
@@ -466,9 +470,20 @@ static void present_status_message(void) {
  * @return none
  */
 void display_show_msg(uint8_t *image_buffer, MSG message_type, const char *message_text) {
+#ifdef JONA_BUILD
+  if (jonaShowKeptPicture(message_type)) return;
+#endif
   Log_info("display_show_msg start");
   Log_info("maximum_compatibility = %d\n", apiDisplayResult.response.maximum_compatibility);
   begin_message_screen();
+#ifdef JONA_BUILD
+  if (jonaDrawMessage(message_type, "", "", message_text ? String(message_text) : String())) {
+    present_status_message();
+    return;
+  }
+  bbep.fillScreen(BBEP_WHITE);
+  image_buffer = nullptr; // no TRMNL logo
+#endif
   draw_centered_logo(image_buffer);
   use_message_font();
   switch (message_type) {
@@ -733,6 +748,9 @@ static void present_setup_message(void) {
  */
 void display_show_msg(uint8_t *image_buffer, MSG message_type, String friendly_id, bool id, const char *fw_version,
                       String message) {
+#ifdef JONA_BUILD
+  if (jonaShowKeptPicture(message_type)) return;
+#endif
   Log_info("Free heap in display_show_msg - %" PRIu32, ESP.getMaxAllocHeap());
   Log_info("maximum_compatibility = %d\n", apiDisplayResult.response.maximum_compatibility);
   begin_message_screen();
@@ -745,6 +763,14 @@ void display_show_msg(uint8_t *image_buffer, MSG message_type, String friendly_i
   }
 
   Log_info("display_show_msg2 start");
+#ifdef JONA_BUILD
+  if (jonaDrawMessage(message_type, id ? friendly_id : String(), fw_version, message)) {
+    present_setup_message();
+    return;
+  }
+  bbep.fillScreen(BBEP_WHITE);
+  image_buffer = nullptr; // no TRMNL logo
+#endif
   draw_centered_logo(image_buffer);
   use_message_font();
   switch (message_type) {

@@ -18,6 +18,15 @@
 #include <touchbar_gesture.h>
 #endif
 
+#ifdef JONA_BUILD
+#include "jona_images.h"
+// JONA's loading screen (a 1-bit PNG of the panel's size) in place of TRMNL's logo
+#define SHOW_LOADING_SCREEN()                                                                                          \
+  display_show_image(const_cast<uint8_t *>(jona_loading_png), jona_loading_png_len, false, true)
+#else
+#define SHOW_LOADING_SCREEN() display_show_image(storedLogoOrDefault(1), DEFAULT_IMAGE_SIZE, false, true)
+#endif
+
 void showMessageWithLogo(MSG message_type, String friendly_id, bool id, const char *fw_version, String message) {
   display_show_msg(storedLogoOrDefault(0), message_type, friendly_id, id, fw_version, message);
   preferences.putBool(PREFERENCES_DEVICE_REGISTERED_KEY, false);
@@ -77,7 +86,7 @@ uint8_t *storedLogoOrDefault(int iType) {
 
 #ifdef BOARD_TRMNL_X
 void showTouchbarLoading(void) {
-  display_show_image(storedLogoOrDefault(1), DEFAULT_IMAGE_SIZE, false, true);
+  SHOW_LOADING_SCREEN();
   touchbar_redraw_pending_indicator();
 }
 #endif // BOARD_TRMNL_X
@@ -97,7 +106,7 @@ void showWakeLogo(void) {
 #ifdef BOARD_TRMNL_X
 
   if (!otg_message && WifiCaptivePortal.isSaved()) {
-    display_show_image(storedLogoOrDefault(1), DEFAULT_IMAGE_SIZE, false, true);
+    SHOW_LOADING_SCREEN();
     touchbar_redraw_pending_indicator();
   } else if (!WifiCaptivePortal.isSaved()) {
     showMessageWithLogo(NONE);
