@@ -15,12 +15,7 @@
 #include "WifiCaptivePage.h"
 #include "wifi-types.h"
 
-#ifdef JONA_BUILD
-// JONA's build: the board's own setup network is "JONA-Board-XXXXXX".
-#define WIFI_SSID                "JONA-Board"
-#else
 #define WIFI_SSID                "TRMNL"
-#endif
 #define WIFI_PASSWORD            NULL
 
 // Define the DNS interval in milliseconds between processing DNS requests
@@ -55,6 +50,12 @@
 #define WIFI_PORTAL_REQUEST_KEY  "portal_req"
 // How the join that restarted the device failed (a WifiConnectionState), for the portal that follows
 #define WIFI_PORTAL_FAILURE_KEY  "portal_fail"
+
+#ifdef JONA_BUILD
+// JONA's build (env JONA_X): the board's own setup network is "JONA-Board-XXXXXX".
+#undef WIFI_SSID
+#define WIFI_SSID "JONA-Board"
+#endif
 
 struct ExternalNetwork {
   String ssid;
