@@ -17,7 +17,8 @@ concurrency:
 
 jobs:
   channel:
-    if: github.event_name != 'delete'
+    # JONA fork: needs TRMNL's own token, so it runs only in TRMNL's repository.
+    if: github.repository == 'usetrmnl/trmnl-firmware' && github.event_name != 'delete'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -98,7 +99,7 @@ jobs:
             https://trmnl.com/admin_api/spike_channels/builds
 
   branch-deleted:
-    if: github.event_name == 'delete' && github.event.ref_type == 'branch'
+    if: github.repository == 'usetrmnl/trmnl-firmware' && github.event_name == 'delete' && github.event.ref_type == 'branch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
 

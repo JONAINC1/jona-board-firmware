@@ -46,7 +46,7 @@ module Builds
     @releases_below ||= begin
       current = Gem::Version.new(fw_version)
       tags = `git -C #{FIRMWARE} tag -l "v*"`.split
-      tags = `git -C #{FIRMWARE} ls-remote --tags --refs origin "v*"`.scan(%r{refs/tags/(\S+)}).flatten if tags.empty?
+      tags = `git -C #{FIRMWARE} ls-remote --tags --refs #{ENV.fetch("RELEASE_TAGS_REMOTE", "origin")} "v*"`.scan(%r{refs/tags/(\S+)}).flatten if tags.empty?
       tags.grep(/\Av\d+\.\d+\.\d+\z/).select { Gem::Version.new(_1[1..]) < current }.sort_by { Gem::Version.new(_1[1..]) }
     end
   end

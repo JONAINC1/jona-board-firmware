@@ -95,7 +95,7 @@ namespace :firmware do
     checkout = File.join(Builds::HERE, "tmp/releases", tag, "checkout")
     git = ["git", "-C", Builds::FIRMWARE]
     unless system(*git, "rev-parse", "-q", "--verify", "refs/tags/#{tag}", out: File::NULL)
-      sh(*git, "fetch", "--depth", "1", "origin", "tag", tag)
+      sh(*git, "fetch", "--depth", "1", ENV.fetch("RELEASE_TAGS_REMOTE", "origin"), "tag", tag)
     end
     sh(*git, "worktree", "add", "--force", "--detach", checkout, tag) unless File.directory?(checkout)
     sh "pio", "pkg", "install", "-d", checkout, "-e", "TRMNL_X"
