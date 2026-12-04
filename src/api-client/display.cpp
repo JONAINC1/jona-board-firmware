@@ -7,6 +7,9 @@
 #include <misc/sensor.h>
 #include <services/http_retry_request.h>
 #include <trmnl_log.h>
+#ifdef JONA_BUILD
+#include <jona_board.h>
+#endif
 extern RTC_DATA_ATTR int iPrevWakeTime; // total wake time of the last cycle (for statistics collection)
 extern RTC_DATA_ATTR bool
   bUsedCachedImage; // if the last image displayed was read from cache (for statistics collection)
@@ -51,6 +54,9 @@ ApiDisplayResult fetchApiDisplay(ApiDisplayInputs &apiDisplayInputs) {
   Log_info("Payload - %s", payload.c_str());
 
   auto apiResponse = parseResponse_apiDisplay(payload);
+#ifdef JONA_BUILD
+  if (apiResponse.outcome == ApiDisplayOutcome::Ok) jonaApplyDisplayPayload(payload);
+#endif
 
   if (apiResponse.outcome == ApiDisplayOutcome::DeserializationError) {
     return ApiDisplayResult{

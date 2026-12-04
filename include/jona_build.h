@@ -24,6 +24,12 @@
 #undef WIFI_CLIENT_HOSTNAME_PREFIX
 #define WIFI_CLIENT_HOSTNAME_PREFIX "JONA-Board"
 
-// The setup network's name is set in lib/wificaptive/src/WifiCaptive.h ("JONA-Board-XXXXXX").
+// The setup network's name and page are set in lib/wificaptive/src/WifiCaptive.h ("JONA-Board-XXXXXX").
+
+// The owner's first name, sent by JONA's board server in /api/display as {"jona": {"name": "Don"}} and
+// kept on the board, so the setup page can greet them while the board is offline. An empty name clears it;
+// a server that sends no "jona" object leaves it as it is. Cleared by a reset, with the rest of "data".
+#define PREFERENCES_JONA_NAME       "jona_name"
+#define JONA_NAME_MAX_LENGTH        32
 
 #endif // JONA_BUILD_H

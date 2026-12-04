@@ -99,8 +99,13 @@ void setUpWebserver(AsyncWebServer &server, const IPAddress &localIP, WifiOperat
 
   // Serve index.html
   server.on("/", HTTP_ANY, [&](AsyncWebServerRequest *request) {
+#ifdef JONA_BUILD
+    AsyncWebServerResponse *response =
+      request->beginResponse(200, "text/html; charset=utf-8", JONA_INDEX_HTML, JONA_INDEX_HTML_LEN);
+#else
     AsyncWebServerResponse *response =
       request->beginResponse(200, "text/html; charset=utf-8", INDEX_HTML, INDEX_HTML_LEN);
+#endif
     response->addHeader("Content-Encoding", "gzip");
     request->send(response); // redirect to the local IP URL
   });
@@ -124,6 +129,9 @@ void setUpWebserver(AsyncWebServer &server, const IPAddress &localIP, WifiOperat
     doc["api_url"] = prefs.getString("api_url", "");
     doc["hostname"] = prefs.getString("hostname", "");
     doc["ntp_server"] = prefs.getString("ntp_server", "");
+#ifdef JONA_BUILD
+    doc["jona_name"] = prefs.getString(JONA_NAME_KEY, ""); // the setup page greets the owner by first name
+#endif
     prefs.end();
     doc["verbose_logging"] = read_verbose_logging();
     sendJson(request, 200, doc);

@@ -46,6 +46,12 @@ jobs:
         run: |
           if grep -q "^\[env:${{ matrix.env }}\]" platformio.ini; then echo "yes=true" >> "$GITHUB_OUTPUT"; else echo "yes=false" >> "$GITHUB_OUTPUT"; fi
 
+      # JONA's setup page is built from TRMNL's by a script; the built page must match the script and
+      # TRMNL's page in this commit (the script also stops if TRMNL's page changed under it).
+      - name: JONA's setup page is up to date
+        if: steps.has.outputs.yes == 'true' && matrix.env == 'JONA_X' && hashFiles('lib/wificaptive/portal/jona/build_jona_portal.py') != ''
+        run: python3 lib/wificaptive/portal/jona/build_jona_portal.py --check
+
       - name: Build ${{ matrix.env }}
         if: steps.has.outputs.yes == 'true'
         run: pio run -e ${{ matrix.env }}

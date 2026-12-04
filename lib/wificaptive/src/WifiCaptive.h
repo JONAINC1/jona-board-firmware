@@ -52,9 +52,14 @@
 #define WIFI_PORTAL_FAILURE_KEY  "portal_fail"
 
 #ifdef JONA_BUILD
-// JONA's build (env JONA_X): the board's own setup network is "JONA-Board-XXXXXX".
+// JONA's build (env JONA_X): the board's own setup network is "JONA-Board-XXXXXX", and the setup page
+// is JONA's (WifiCaptivePageJona.h, built from TRMNL's by portal/jona/build_jona_portal.py).
 #undef WIFI_SSID
-#define WIFI_SSID "JONA-Board"
+#define WIFI_SSID     "JONA-Board"
+// The owner's first name for the setup page's greeting, kept in the "data" namespace.
+// Same key as PREFERENCES_JONA_NAME in include/jona_build.h.
+#define JONA_NAME_KEY "jona_name"
+#include "WifiCaptivePageJona.h"
 #endif
 
 struct ExternalNetwork {
