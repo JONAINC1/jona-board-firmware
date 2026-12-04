@@ -15,7 +15,12 @@
 #include "WifiCaptivePage.h"
 #include "wifi-types.h"
 
+#ifdef JONA_BUILD
+// JONA's build: the board's own setup network is "JONA-Board-XXXXXX".
+#define WIFI_SSID                "JONA-Board"
+#else
 #define WIFI_SSID                "TRMNL"
+#endif
 #define WIFI_PASSWORD            NULL
 
 // Define the DNS interval in milliseconds between processing DNS requests

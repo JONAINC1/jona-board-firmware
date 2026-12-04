@@ -18,7 +18,14 @@
 #endif
 
 // Compile-time firmware version string
+#ifdef JONA_BUILD
+// JONA's build (env JONA_X): TRMNL's version with JONA's build number after it, e.g. "1.8.20-j1".
+// Kept to 9 characters: the status log keeps the version in char[10].
+#define JONA_BUILD_SUFFIX    "-j1"
+#define FW_VERSION_STRING    TOSTRING(FW_MAJOR_VERSION) "." TOSTRING(FW_MINOR_VERSION) "." TOSTRING(FW_PATCH_VERSION) JONA_BUILD_SUFFIX
+#else
 #define FW_VERSION_STRING    TOSTRING(FW_MAJOR_VERSION) "." TOSTRING(FW_MINOR_VERSION) "." TOSTRING(FW_PATCH_VERSION)
+#endif
 
 #define LOG_MAX_NOTES_NUMBER 10
 
@@ -106,7 +113,9 @@
 #endif
 
 // DHCP hostname prefix (hyphens instead of spaces).
-#if defined(PARALLEL_EPD)
+#if defined(JONA_BUILD)
+#define WIFI_CLIENT_HOSTNAME_PREFIX "JONA-Board"
+#elif defined(PARALLEL_EPD)
 #define WIFI_CLIENT_HOSTNAME_PREFIX "TRMNL-X"
 #elif defined(BOARD_TRMNL) || defined(BOARD_TRMNL_GEN2)
 #define WIFI_CLIENT_HOSTNAME_PREFIX "TRMNL-OG"
@@ -132,7 +141,12 @@
 #define BUTTON_SOFT_RESET_TIME             15000
 #define BUTTON_DOUBLE_CLICK_WINDOW         800
 
+#ifdef JONA_BUILD
+// JONA's board server: a JONA board talks to it with nothing pasted at setup.
+#define API_BASE_URL                       "https://jona-boards-cze6e.azurewebsites.net"
+#else
 #define API_BASE_URL                       "https://trmnl.app"
+#endif
 
 // Abort an image download when the stream goes this long with no data.
 #define IMAGE_STREAM_INACTIVITY_TIMEOUT_MS 30000
