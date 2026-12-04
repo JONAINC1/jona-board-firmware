@@ -46,7 +46,11 @@ module Builds
     @releases_below ||= begin
       current = Gem::Version.new(fw_version)
       tags = `git -C #{FIRMWARE} tag -l "v*"`.split
-      tags = `git -C #{FIRMWARE} ls-remote --tags --refs #{ENV.fetch("RELEASE_TAGS_REMOTE", "origin")} "v*"`.scan(%r{refs/tags/(\S+)}).flatten if tags.empty?
+      if tags.empty?
+        # RELEASE_TAGS_REMOTE: where the release tags are when this clone has none (a fork's CI)
+        remote = ENV.fetch("RELEASE_TAGS_REMOTE", "origin")
+        tags = `git -C #{FIRMWARE} ls-remote --tags --refs #{remote} "v*"`.scan(%r{refs/tags/(\S+)}).flatten
+      end
       tags.grep(/\Av\d+\.\d+\.\d+\z/).select { Gem::Version.new(_1[1..]) < current }.sort_by { Gem::Version.new(_1[1..]) }
     end
   end
