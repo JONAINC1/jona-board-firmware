@@ -4,6 +4,7 @@
 #include <ArduinoJson.h>
 #include <LittleFS.h>
 #include <PNGdec.h>
+#include <WifiCaptive.h>
 #include <api-client/request_headers.h>
 #include <config.h>
 #include <display.h>
@@ -14,6 +15,16 @@
 #include <new>
 #include <services/http_retry_request.h>
 #include <trmnl_log.h>
+
+namespace {
+  constexpr bool sameText(const char *a, const char *b) { return *a == *b && (*a == '\0' || sameText(a + 1, b + 1)); }
+} // namespace
+
+// The setup page reads the name under WifiCaptive.h's key; the board writes it under jona_build.h's (review N4)
+static_assert(sameText(JONA_NAME_KEY, PREFERENCES_JONA_NAME), "JONA_NAME_KEY and PREFERENCES_JONA_NAME differ");
+// TRMNL's status log keeps the version in char[10] (review N5)
+static_assert(sizeof(FW_VERSION_STRING) <= sizeof(DeviceStatusStamp::current_fw_version),
+              "FW_VERSION_STRING is too long for the status log: shorten JONA_BUILD_NUMBER");
 
 namespace {
   // Set by jonaApplyDisplayPayload() when the server's pictures differ from the kept ones; used later in the
@@ -51,7 +62,11 @@ namespace {
   void noteScreens(JsonVariantConst jona, const ApiDisplayInputs &inputs) {
     JsonVariantConst screens = jona["screens"];
     if (screens.isNull()) return;
-    String id = screens["id"] | "";
+    if (!screens["id"].is<const char *>()) { // a number, say, neither withdraws nor replaces them (review N3)
+      Log_error("JONA: pictures' id is not text; ignored");
+      return;
+    }
+    String id = screens["id"].as<String>();
     String kept = preferences.getString(PREFERENCES_JONA_SCREENS_ID, "");
     if (id.isEmpty()) {
       // The server has withdrawn the pictures: delete them whether or not an id is kept (review F2)

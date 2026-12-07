@@ -31,12 +31,14 @@ static void showScreen(bool should_show_error_now) {
   showImageTooBigIfNeeded(request_result);
   applyRetryPolicy(request_result, should_show_error_now); // may sleep
   submitStoredLogs();
-#ifdef JONA_BUILD
-  jonaKeepScreensCurrent(); // JONA's offline and setup pictures, fetched only when the server changes them
-#endif
   showFriendlyIdIfUnregistered(request_result);
   resetIfRequested(request_result);
   updateFirmwareIfDue();
+#ifdef JONA_BUILD
+  // JONA's offline and setup pictures, fetched only when the server changes them; after a reset or an update,
+  // which restart the board, so a wake that does either downloads nothing it does not need (review N8)
+  jonaKeepScreensCurrent();
+#endif
   showRequestResult(request_result);
 }
 
