@@ -32,7 +32,7 @@ jobs:
       matrix:
         env: [TRMNL_X, JONA_X]
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
 
     steps:
       - uses: actions/checkout@v7
@@ -94,6 +94,41 @@ jobs:
               exit 1
             fi
           fi
+
+      # JONA's screens in TRMNL's simulator (trmnl-sim), against a mock of JONA's server: spec/spec/jona.
+      # Every screen it reaches is uploaded as JONA_X-simulator-<commit>-screens, to look at.
+      - uses: ruby/setup-ruby@v1
+        if: steps.has.outputs.yes == 'true' && matrix.env == 'JONA_X' && hashFiles('spec/spec/jona/jona_x_spec.rb') != ''
+        with:
+          bundler-cache: true
+          working-directory: spec
+
+      - name: Download trmnl-sim
+        if: steps.has.outputs.yes == 'true' && matrix.env == 'JONA_X' && hashFiles('spec/spec/jona/jona_x_spec.rb') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/trmnl-sim"
+          cd "$RUNNER_TEMP/trmnl-sim"
+          gh release download -R usetrmnl/trmnl-sim -p '*-linux-x86_64-headless.tar.gz' -p SHA256SUMS.txt
+          sha256sum --check --ignore-missing SHA256SUMS.txt
+          tar xzf trmnl-sim-*-linux-x86_64-headless.tar.gz --strip-components=1
+          echo "SIM_BIN=$PWD/trmnl-sim" >> "$GITHUB_ENV"
+
+      - name: JONA's screens in the simulator
+        id: sim
+        if: steps.has.outputs.yes == 'true' && matrix.env == 'JONA_X' && hashFiles('spec/spec/jona/jona_x_spec.rb') != ''
+        working-directory: spec
+        env:
+          ENVS: JONA_X
+        run: bundle exec rspec spec/jona --format documentation
+
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.sim.outcome != 'skipped' && steps.sim.outcome != ''
+        with:
+          name: JONA_X-simulator-${{ github.sha }}-screens
+          path: spec/out/artifacts/
+          if-no-files-found: ignore
 
       - name: Collect the files and their SHA-256
         if: steps.has.outputs.yes == 'true'

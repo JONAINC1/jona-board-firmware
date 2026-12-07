@@ -104,6 +104,12 @@ module Devices
                core: true, size: [1872, 1404], inks: "gray16", battery_v: nil, double_click: false,
                soft_reset_press: false, shipment: true, app_slot: 0x20000, ota_slot: 0x320000,
                psram_frame_buffers: true),
+    # JONA fork: JONA's build of the X (env JONA_X, include/jona_build.h). The general specs expect TRMNL's
+    # screens, which JONA's build changes; its own specs are in spec/jona.
+    Device.new("JONA_X", "x", "TRMNL X",
+               size: [1872, 1404], inks: "gray16", battery_v: nil, double_click: false,
+               soft_reset_press: false, shipment: true, app_slot: 0x20000, ota_slot: 0x320000,
+               psram_frame_buffers: true, general: "JONA's build draws JONA's screens (its specs: spec/jona)"),
     Device.new("seeed_reTerminal_E1002", "reterminal_e1002", "reTerminal E1002", inks: "spectra6"),
     # its boot button (GPIO 9) can't wake it from deep sleep (include/config.h PIN_INTERRUPT)
     Device.new("seeed_xiao_esp32c3", "seeed_esp32c3", "XIAO ESP32-C3 + 7.5\" panel",

@@ -21,6 +21,7 @@
 //   .clang-format-ignore               JONA's generated files
 //   platformio.ini                     the JONA_X environment
 //   .github/workflows/build.yml, format.yml   also run on JONA's branches (jona/**)
+//   spec/spec/support/devices.rb       a Device for JONA_X (its simulator specs: spec/spec/jona/)
 //   sdkconfigs/sdkconfig.JONA_X        a copy of sdkconfig.TRMNL_X; jona-build fails if they differ
 // JONA's own code: include/jona_*.h, src/jona_*.cpp, lib/wificaptive/portal/jona/, scripts/jona/.
 
