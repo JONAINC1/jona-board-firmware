@@ -52,6 +52,26 @@ def header(data):
     )
 
 
+def kept_png(text):
+    """The PNG bytes in a generated header; the header's own length line must agree with them."""
+    m = re.search(r"jona_loading_png\[\] = \{(.*?)\};", text, re.S)
+    if not m:
+        sys.exit(f"{OUTPUT.name} has no jona_loading_png array")
+    data = bytes(int(x, 16) for x in re.findall(r"0x([0-9a-f]{2})", m.group(1)))
+    if f"1-bit PNG, {len(data)} bytes" not in text:
+        sys.exit(f"{OUTPUT.name}: the array's length does not match its comment")
+    return data
+
+
+def pixels(png):
+    try:
+        img = Image.open(io.BytesIO(png))
+        img.load()
+    except Exception as e:  # a damaged array: not the picture the script draws
+        sys.exit(f"{OUTPUT.name} does not hold a readable PNG ({e}): run scripts/jona/build_jona_images.py")
+    return img.size, img.mode, img.tobytes()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
@@ -62,9 +82,16 @@ def main():
         Path(args.png).write_bytes(data)
     text = header(data)
     if args.check:
-        if not OUTPUT.exists() or OUTPUT.read_text(encoding="utf-8") != text:
+        if not OUTPUT.exists():
+            sys.exit(f"{OUTPUT.name} is missing: run scripts/jona/build_jona_images.py")
+        kept = OUTPUT.read_text(encoding="utf-8")
+        if kept == text:
+            print(f"{OUTPUT.name} is up to date ({len(data)} bytes of PNG).")
+            return
+        # Another Pillow or zlib may write the same picture in other bytes: compare the pixels instead
+        if pixels(kept_png(kept)) != pixels(data):
             sys.exit(f"{OUTPUT.name} is out of date: run scripts/jona/build_jona_images.py")
-        print(f"{OUTPUT.name} is up to date ({len(data)} bytes of PNG).")
+        print(f"{OUTPUT.name} has the same pixels as the logo gives (the PNG's bytes differ: another encoder).")
         return
     OUTPUT.write_text(text, encoding="utf-8")
     print(f"Wrote {OUTPUT} ({len(data)} bytes of PNG).")

@@ -55,6 +55,9 @@ void bl_init(void) {
   jonaBootGuard(); // a new version that never checks in goes back to the last one (may restart)
 #endif
   startBoardHardware(wake, init_time);
+#ifdef JONA_BUILD
+  jonaForgetIfServerChanged(); // after a reset or a change of server (needs the file system, mounted just above)
+#endif
   if (wake.reason != ESP_SLEEP_WAKEUP_TIMER) showWakeLogo();
   logVersions();
 #ifdef BOARD_TRMNL_X

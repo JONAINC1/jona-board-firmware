@@ -10,6 +10,7 @@
 #include <trmnl_log.h>
 
 #include "displayed_image.h"
+#include "jona_images.h"
 
 namespace {
   // Rows on the X's 1872 x 1404 panel: the heading, then the message lines
@@ -42,16 +43,39 @@ namespace {
   String ownerName() { return preferences.getString(PREFERENCES_JONA_NAME, ""); }
 } // namespace
 
+bool jonaLoadingScreen = false;
+
+void jonaShowLoadingScreen(void) {
+  jonaLoadingScreen = true;
+  display_show_image(const_cast<uint8_t *>(jona_loading_png), jona_loading_png_len, false, true);
+  jonaLoadingScreen = false;
+}
+
 bool jonaShowKeptPicture(MSG message_type) {
   const char *path = nullptr;
   if (message_type == WIFI_FAILED) path = JONA_OFFLINE_PICTURE;
   if (message_type == WIFI_CONNECT) path = JONA_SETUP_PICTURE;
-  if (!path || !filesystem_file_exists(path)) return false;
+  if (!path) return false;
+  // Only pictures the board's own server sent, and only while their id is kept: a reset removes the id and a
+  // change of server the record of the server (jonaForgetIfServerChanged() deletes the files at the next wake)
+  if (preferences.getString(PREFERENCES_JONA_SCREENS_ID, "").isEmpty() ||
+      preferences.getString(PREFERENCES_JONA_SERVER, "") != preferences.getString(PREFERENCES_API_URL, API_BASE_URL)) {
+    return false;
+  }
+  if (!filesystem_file_exists(path)) return false;
 
   int size = 0;
   uint8_t *picture = display_read_file(path, &size);
   if (!picture || size <= 0) {
     free(picture);
+    return false;
+  }
+  // display_show_image() says nothing when it cannot draw, and would leave the last screen up: check first, and
+  // draw JONA's text screen instead of a picture that does not decode (review F1)
+  bool noMemory = false;
+  if (!jonaPngDecodes(picture, size, &noMemory)) {
+    free(picture);
+    if (!noMemory) jonaForgetScreens("a kept picture did not decode");
     return false;
   }
   Log_info("JONA: showing the kept picture %s", path);

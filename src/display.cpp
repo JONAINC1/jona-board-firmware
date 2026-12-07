@@ -20,6 +20,9 @@
 #include "config.h"
 #include "displayed_image.h"
 #include "messages.h"
+#ifdef JONA_BUILD
+#include <jona_board.h>
+#endif
 #ifdef PARALLEL_EPD
 FASTEPD bbep;
 #else
@@ -373,6 +376,13 @@ static bool draw_image(uint8_t *image_buffer, int data_size, int *pRefreshMode, 
     Log_info("Drawing PNG");
     iRefreshMode = png_to_epd(image_buffer, data_size, false);
     if (iRefreshMode < 0) return false; // no decoder memory, no frame buffer, or PNGdec rejected the file
+#if defined(JONA_BUILD) && defined(BOARD_TRMNL_X)
+    // JONA's loading screen is a PNG; TRMNL's is a Group5 image, which gets the battery icon below
+    if (jonaLoadingScreen) {
+      display_draw_battery_icon(bbep.width() - DISPLAY_BATTERY_ICON_W - DISPLAY_BATTERY_ICON_MARGIN,
+                                DISPLAY_BATTERY_ICON_MARGIN);
+    }
+#endif
   } else if (MOTOSHORT(image_buffer) == 0xffd8) {
     Log_info("Drawing JPEG");
     iRefreshMode = jpeg_to_epd(image_buffer, data_size);

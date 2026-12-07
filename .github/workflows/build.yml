@@ -2,7 +2,8 @@ name: build
 
 on:
   push:
-    branches: ["main"]
+    # JONA fork: also JONA's branches, so JONA's builds go through TRMNL's tests (review F10)
+    branches: ["main", "jona/**"]
     tags: ["**"]
   pull_request:
   workflow_dispatch:

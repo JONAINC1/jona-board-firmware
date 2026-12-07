@@ -19,10 +19,9 @@
 #endif
 
 #ifdef JONA_BUILD
-#include "jona_images.h"
-// JONA's loading screen (a 1-bit PNG of the panel's size) in place of TRMNL's logo
-#define SHOW_LOADING_SCREEN()                                                                                          \
-  display_show_image(const_cast<uint8_t *>(jona_loading_png), jona_loading_png_len, false, true)
+#include <jona_board.h>
+// JONA's loading screen (a 1-bit PNG of the panel's size, with the battery icon) in place of TRMNL's logo
+#define SHOW_LOADING_SCREEN() jonaShowLoadingScreen()
 #else
 #define SHOW_LOADING_SCREEN() display_show_image(storedLogoOrDefault(1), DEFAULT_IMAGE_SIZE, false, true)
 #endif
