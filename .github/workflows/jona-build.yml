@@ -17,8 +17,11 @@ concurrency:
   group: jona-build-${{ github.ref }}
   cancel-in-progress: false
 
+# Read-only by default: the build runs third-party code (the platform, libraries and TRMNL's build
+# scripts). Only the "attach" job, which runs none, can write to the repository (review F7), and only
+# the "sign" job, which runs none either, sees the signing key (D703).
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-x:
@@ -29,10 +32,12 @@ jobs:
       matrix:
         env: [TRMNL_X, JONA_X]
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v7
         with:
@@ -46,9 +51,84 @@ jobs:
         run: |
           if grep -q "^\[env:${{ matrix.env }}\]" platformio.ini; then echo "yes=true" >> "$GITHUB_OUTPUT"; else echo "yes=false" >> "$GITHUB_OUTPUT"; fi
 
+      # JONA_X builds with a copy of TRMNL_X's ESP-IDF settings; a TRMNL update that changes theirs must
+      # change JONA's too (review F9).
+      - name: JONA's ESP-IDF settings match TRMNL's
+        if: steps.has.outputs.yes == 'true' && matrix.env == 'JONA_X' && hashFiles('sdkconfigs/sdkconfig.JONA_X') != ''
+        run: cmp sdkconfigs/sdkconfig.TRMNL_X sdkconfigs/sdkconfig.JONA_X
+
+      # JONA's setup page is built from TRMNL's by a script; the built page must match the script and
+      # TRMNL's page in this commit (the script also stops if TRMNL's page changed under it).
+      - name: JONA's setup page is up to date
+        if: steps.has.outputs.yes == 'true' && matrix.env == 'JONA_X' && hashFiles('lib/wificaptive/portal/jona/build_jona_portal.py') != ''
+        run: python3 lib/wificaptive/portal/jona/build_jona_portal.py --check
+
+      # The loading screen in src/jona_images.h must be the one the script draws from JONA's logo
+      # (pixels compared, so a newer PNG encoder does not fail it; Pillow pinned all the same).
+      - name: JONA's loading screen is up to date
+        if: steps.has.outputs.yes == 'true' && matrix.env == 'JONA_X' && hashFiles('scripts/jona/build_jona_images.py') != ''
+        run: |
+          pip install Pillow==12.3.0
+          python3 scripts/jona/build_jona_images.py --check
+
       - name: Build ${{ matrix.env }}
         if: steps.has.outputs.yes == 'true'
         run: pio run -e ${{ matrix.env }}
+
+      # The USB image carries a file system image that TRMNL's build script downloads from TRMNL's
+      # storage. When scripts/jona/littlefs.sha256 holds its SHA-256, a different file stops the build
+      # (review F12); until then the SHA-256 is recorded in the summary.
+      - name: TRMNL's file system image is the one JONA checked
+        if: steps.has.outputs.yes == 'true'
+        env:
+          ENV_NAME: ${{ matrix.env }}
+        run: |
+          FS=".pio/build/$ENV_NAME/littlefs.bin"
+          if [ ! -f "$FS" ]; then echo "No littlefs.bin in this build."; exit 0; fi
+          GOT=$(sha256sum "$FS" | cut -d' ' -f1)
+          echo "littlefs.bin SHA-256: $GOT" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -f scripts/jona/littlefs.sha256 ]; then
+            WANT=$(tr -d ' \n' < scripts/jona/littlefs.sha256)
+            if [ "$GOT" != "$WANT" ]; then
+              echo "::error::TRMNL's littlefs.bin has changed (SHA-256 $GOT, expected $WANT). Check the new file, then update scripts/jona/littlefs.sha256."
+              exit 1
+            fi
+          fi
+
+      # JONA's screens in TRMNL's simulator (trmnl-sim), against a mock of JONA's server: spec/spec/jona.
+      # Every screen it reaches is uploaded as JONA_X-simulator-<commit>-screens, to look at.
+      - uses: ruby/setup-ruby@v1
+        if: steps.has.outputs.yes == 'true' && matrix.env == 'JONA_X' && hashFiles('spec/spec/jona/jona_x_spec.rb') != ''
+        with:
+          bundler-cache: true
+          working-directory: spec
+
+      - name: Download trmnl-sim
+        if: steps.has.outputs.yes == 'true' && matrix.env == 'JONA_X' && hashFiles('spec/spec/jona/jona_x_spec.rb') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/trmnl-sim"
+          cd "$RUNNER_TEMP/trmnl-sim"
+          gh release download -R usetrmnl/trmnl-sim -p '*-linux-x86_64-headless.tar.gz' -p SHA256SUMS.txt
+          sha256sum --check --ignore-missing SHA256SUMS.txt
+          tar xzf trmnl-sim-*-linux-x86_64-headless.tar.gz --strip-components=1
+          echo "SIM_BIN=$PWD/trmnl-sim" >> "$GITHUB_ENV"
+
+      - name: JONA's screens in the simulator
+        id: sim
+        if: steps.has.outputs.yes == 'true' && matrix.env == 'JONA_X' && hashFiles('spec/spec/jona/jona_x_spec.rb') != ''
+        working-directory: spec
+        env:
+          ENVS: JONA_X
+        run: bundle exec rspec spec/jona --format documentation
+
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.sim.outcome != 'skipped' && steps.sim.outcome != ''
+        with:
+          name: JONA_X-simulator-${{ github.sha }}-screens
+          path: spec/out/artifacts/
+          if-no-files-found: ignore
 
       - name: Collect the files and their SHA-256
         if: steps.has.outputs.yes == 'true'
@@ -62,12 +142,12 @@ jobs:
             cp ".pio/build/$ENV_NAME/merged_firmware.bin" "out/$NAME-usb-flash.bin"
           fi
           cd out
-          sha256sum *.bin | tee SHA256SUMS.txt
+          sha256sum *.bin | tee "SHA256SUMS-$ENV_NAME.txt"
           ls -l
           {
             echo "### $ENV_NAME build of ${GITHUB_SHA}"
             echo '```'
-            cat SHA256SUMS.txt
+            cat "SHA256SUMS-$ENV_NAME.txt"
             ls -l
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -78,31 +158,122 @@ jobs:
           name: ${{ matrix.env }}-${{ github.sha }}
           path: out/
 
-      - name: Attach the files to the release (jona- tags only)
-        if: steps.has.outputs.yes == 'true' && startsWith(github.ref, 'refs/tags/jona-')
+  # JONA's build installs only a file signed with JONA's key (D701, D703). The private half is the
+  # repository secret JONA_SIGNING_KEY, seen only by this job, which runs no third-party code; the
+  # public half is built in (include/jona_signing_key.h), and the signature is checked against it here.
+  # Signed only for a release or a run started by hand, never for a push. A release whose JONA_X build
+  # cannot be signed fails.
+  sign:
+    needs: build-x
+    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # to download this run's JONA_X build
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Sign JONA's build
         env:
           GH_TOKEN: ${{ github.token }}
-          ENV_NAME: ${{ matrix.env }}
+          GH_REPO: ${{ github.repository }}
+          JONA_SIGNING_KEY: ${{ secrets.JONA_SIGNING_KEY }}
+          RELEASE: ${{ github.event_name == 'release' }}
+        run: |
+          if ! gh run download "$GITHUB_RUN_ID" --name "JONA_X-$GITHUB_SHA" --dir jona-x; then
+            echo "No JONA_X build in this commit: nothing to sign." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ ! -f scripts/jona/public_key_pem.py ]; then
+            echo "::error::This commit has a JONA_X build but no signed updates (scripts/jona/public_key_pem.py)."
+            exit 1
+          fi
+          python3 scripts/jona/public_key_pem.py > "$RUNNER_TEMP/jona_public.pem"
+          if [ ! -s "$RUNNER_TEMP/jona_public.pem" ] || [ -z "$JONA_SIGNING_KEY" ]; then
+            if [ "$RELEASE" = "true" ]; then
+              echo "::error::A JONA_X release needs the signing key: the public half in include/jona_signing_key.h and the private half in the secret JONA_SIGNING_KEY (D703)."
+              exit 1
+            fi
+            echo "JONA_X is not signed (no signing key yet): a JONA board would refuse this file over Wi-Fi." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          umask 077
+          printf '%s\n' "$JONA_SIGNING_KEY" > "$RUNNER_TEMP/jona_signing.pem"
+          openssl dgst -sha256 -sign "$RUNNER_TEMP/jona_signing.pem" -out "$RUNNER_TEMP/app.sig" jona-x/jona-x-app.bin
+          rm -f "$RUNNER_TEMP/jona_signing.pem"
+          openssl dgst -sha256 -verify "$RUNNER_TEMP/jona_public.pem" -signature "$RUNNER_TEMP/app.sig" jona-x/jona-x-app.bin
+          mkdir sig
+          base64 -w0 "$RUNNER_TEMP/app.sig" > sig/jona-x-app.bin.sig
+          echo "Signed: jona-x-app.bin.sig (checked against the key built into this firmware)." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: JONA_X-signature-${{ github.sha }}
+          path: sig/
+          if-no-files-found: ignore
+
+  # When Mitch publishes a release whose tag starts "jona-", attaches the files to it. Runs no build
+  # code, and is the only job that can write to the repository (review F7). It never creates a release
+  # and never replaces a file already attached to one (review F8).
+  attach:
+    needs: [build-x, sign]
+    if: github.event_name == 'release' && startsWith(github.ref, 'refs/tags/jona-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read # to download this run's files
+    steps:
+      - name: Attach the files to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           TAG="${GITHUB_REF#refs/tags/}"
+          if ! gh release view "$TAG" >/dev/null; then
+            echo "::error::There is no release $TAG. Files are attached only to a release Mitch has published."
+            exit 1
+          fi
+          gh run download "$GITHUB_RUN_ID" --pattern "*-$GITHUB_SHA" --dir dl
+          mkdir files
+          find dl -type f -exec cp {} files/ \;
+          cd files
+          shopt -s nullglob
+          if [ -f jona-x-app.bin ] && [ ! -f jona-x-app.bin.sig ]; then
+            echo "::error::jona-x-app.bin has no signature; a JONA board would refuse it."
+            exit 1
+          fi
+          FILES=(*.bin *.sig SHA256SUMS-*.txt)
+          ls -l "${FILES[@]}"
+          ATTACHED=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          for f in "${FILES[@]}"; do
+            if grep -qxF "$f" <<< "$ATTACHED"; then
+              echo "::error::$f is already attached to $TAG. A file on a published release is never replaced: make a new release."
+              exit 1
+            fi
+          done
+          gh release upload "$TAG" "${FILES[@]}"
           {
             echo "JONA build of the TRMNL X firmware, tag ${TAG}, commit ${GITHUB_SHA}."
             echo
             echo "- trmnl-x-*: TRMNL's firmware unchanged. jona-x-*: JONA's build (JONA_BUILD), when present."
             echo "- *-app.bin: the program image a board takes over Wi-Fi from JONA's board server."
             echo "- *-usb-flash.bin: the full image for flashing by USB."
+            echo "- jona-x-app.bin.sig: JONA's signature on jona-x-app.bin (base64); a JONA board installs nothing without it."
             echo
             echo "Based on TRMNL's firmware (https://github.com/usetrmnl/trmnl-firmware), GPL-3.0. Source: this repository at ${TAG}."
             echo
             echo 'SHA-256:'
             echo '```'
-            cat out/SHA256SUMS.txt
+            cat SHA256SUMS-*.txt
             echo '```'
-          } > notes.md
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            cp out/SHA256SUMS.txt "out/SHA256SUMS-$ENV_NAME.txt"
-            gh release upload "$TAG" out/*.bin "out/SHA256SUMS-$ENV_NAME.txt" --clobber
+          } > ../notes.md
+          # Release notes Mitch wrote are kept; these go in only when the release has none.
+          if [ -z "$(gh release view "$TAG" --json body --jq .body)" ]; then
+            gh release edit "$TAG" --notes-file ../notes.md
           else
-            cp out/SHA256SUMS.txt "out/SHA256SUMS-$ENV_NAME.txt"
-            gh release create "$TAG" out/*.bin "out/SHA256SUMS-$ENV_NAME.txt" --title "$TAG" --notes-file notes.md --prerelease
+            cat ../notes.md >> "$GITHUB_STEP_SUMMARY"
           fi
