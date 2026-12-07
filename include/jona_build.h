@@ -12,7 +12,8 @@
 //   lib/wificaptive/src/WifiCaptive.h  the setup network's name, JONA's setup page, the name's key
 //   lib/wificaptive/src/WebServer.cpp  serves JONA's setup page and gives it the owner's first name
 //   src/api-client/display.cpp         keeps what JONA's server sends; sends the JONA-Setup-Network header
-//   src/bl.cpp                         fetches JONA's offline and setup pictures
+//   src/bl.cpp                         fetches JONA's offline and setup pictures; runs the boot guard
+//   src/services/firmware_update.cpp   installs only a file signed by JONA; puts the new version on trial
 //   src/message_screens.cpp            JONA's screens; no TRMNL logo or help codes
 //   src/status_screens.cpp             JONA's loading screen
 //   .clang-format-ignore               JONA's generated files
@@ -55,5 +56,12 @@
 #define PREFERENCES_JONA_SCREENS_ID     "jona_scr_id"
 #define PREFERENCES_JONA_SCREENS_TRY_ID "jona_scr_try"
 #define PREFERENCES_JONA_SCREENS_TRIES  "jona_scr_n"
+
+// Signed updates and the boot guard (D701, D703): src/jona_ota.cpp. A new version is on trial until its first
+// good check-in; if it has not checked in after JONA_TRIAL_MAX_WAKES wakes, the board goes back to the version in
+// the other slot. The NVS keys are in the "data" namespace and cleared by a reset like the rest of it.
+#define JONA_TRIAL_MAX_WAKES            6
+#define PREFERENCES_JONA_TRIAL          "jona_trial"
+#define PREFERENCES_JONA_TRIAL_WAKES    "jona_trial_n"
 
 #endif // JONA_BUILD_H

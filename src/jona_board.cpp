@@ -9,6 +9,7 @@
 #include <filesystem.h>
 #include <globals.h>
 #include <jona_board.h>
+#include <jona_ota.h>
 #include <services/http_retry_request.h>
 #include <trmnl_log.h>
 
@@ -98,6 +99,8 @@ namespace {
 } // namespace
 
 void jonaApplyDisplayPayload(const String &payload, const ApiDisplayInputs &inputs) {
+  jonaTrialPassed(); // a good check-in: a new version on trial has proved itself
+
   JsonDocument filter;
   filter["jona"] = true;
   JsonDocument doc;
@@ -105,6 +108,8 @@ void jonaApplyDisplayPayload(const String &payload, const ApiDisplayInputs &inpu
 
   JsonVariantConst jona = doc["jona"];
   if (jona.isNull()) return; // nothing from JONA's server: keep what the board has
+  // The signature of this wake's firmware offer (D703); checked before the board switches to the new file
+  jonaSetFirmwareSignature(jona["firmware_signature"] | "");
   keepName(jona);
   noteScreens(jona, inputs);
 }

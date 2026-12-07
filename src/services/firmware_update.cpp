@@ -15,6 +15,10 @@
 #include <modem.h>
 #endif
 
+#ifdef JONA_BUILD
+#include <jona_ota.h> // JONA's build: only a file signed by JONA is installed; the new version is on trial
+#endif
+
 FirmwareUpdateService::FirmwareUpdateService(Persistence &persistence, Clock &clock,
                                              int32_t wifiConnectionRssiThreshold)
     : _persistence(persistence), _clock(clock), _wifiConnectionRssiThreshold(wifiConnectionRssiThreshold),
@@ -64,6 +68,9 @@ bool FirmwareUpdateService::performFirmwareUpdate() {
     }
 
     bool write_ok = true;
+#ifdef JONA_BUILD
+    JonaOtaVerifier verifier;
+#endif
     auto result = g_modem->httpGet(
       String(_firmwareUrl),
       [&](const uint8_t *data, size_t len) -> bool {
@@ -73,6 +80,9 @@ bool FirmwareUpdateService::performFirmwareUpdate() {
           write_ok = false;
           return false;
         }
+#ifdef JONA_BUILD
+        verifier.update(data, len);
+#endif
         return true;
       },
       0, "", 120000UL);
@@ -83,6 +93,15 @@ bool FirmwareUpdateService::performFirmwareUpdate() {
       _failureMessage = FW_UPDATE_FAILED;
       return false;
     }
+
+#ifdef JONA_BUILD
+    if (!verifier.finish(jonaFirmwareSignature())) {
+      esp_ota_abort(ota_handle);
+      Log_fatal("%s [%d]: JONA: firmware not installed: %s\r\n", __FILE__, __LINE__, verifier.error());
+      _failureMessage = FW_UPDATE_FAILED;
+      return false;
+    }
+#endif
 
     err = esp_ota_end(ota_handle);
     if (err != ESP_OK) {
@@ -98,6 +117,9 @@ bool FirmwareUpdateService::performFirmwareUpdate() {
       return false;
     }
 
+#ifdef JONA_BUILD
+    jonaTrialStart(update_partition);
+#endif
     Log_info("%s [%d]: Modem OTA successful. Rebooting...\r\n", __FILE__, __LINE__);
     return true;
   }
@@ -122,6 +144,15 @@ bool FirmwareUpdateService::performFirmwareUpdate() {
       Log_info("%s [%d]: Downloading .bin file...\r\n", __FILE__, __LINE__);
 
       size_t contentLength = https->getSize();
+#ifdef JONA_BUILD
+      if (jonaStreamToUpdate(https, contentLength)) {
+        jonaTrialStart(esp_ota_get_boot_partition());
+        Log_info("%s [%d]: Signed firmware update successful. Rebooting...\r\n", __FILE__, __LINE__);
+        ota_ok = true;
+      } else {
+        _failureMessage = FW_UPDATE_FAILED;
+      }
+#else
       if (Update.begin(contentLength)) {
         Log_info("%s [%d]: Firmware update start\r\n", __FILE__, __LINE__);
 
@@ -141,6 +172,7 @@ bool FirmwareUpdateService::performFirmwareUpdate() {
         Log_fatal("%s [%d]: Begin firmware update failed!\r\n", __FILE__, __LINE__);
         _failureMessage = FW_UPDATE_FAILED;
       }
+#endif
     } else {
       Log_fatal("%s [%d]: Firmware GET failed, code: %d\r\n", __FILE__, __LINE__, httpCode);
       _failureMessage = API_FIRMWARE_UPDATE_ERROR;

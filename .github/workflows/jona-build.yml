@@ -78,6 +78,33 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # JONA's build installs only a file signed with JONA's key (D701, D703). The private half is the
+      # repository secret JONA_SIGNING_KEY; the public half is built in (include/jona_signing_key.h), and each
+      # signature is checked against it here. A JONA_X release without both is refused; other builds go on
+      # unsigned (a board with this firmware would refuse them, which is the point).
+      - name: Sign JONA's build
+        if: steps.has.outputs.yes == 'true' && matrix.env == 'JONA_X' && hashFiles('scripts/jona/public_key_pem.py') != ''
+        env:
+          JONA_SIGNING_KEY: ${{ secrets.JONA_SIGNING_KEY }}
+          RELEASE: ${{ startsWith(github.ref, 'refs/tags/jona-') }}
+        run: |
+          python3 scripts/jona/public_key_pem.py > "$RUNNER_TEMP/jona_public.pem"
+          if [ ! -s "$RUNNER_TEMP/jona_public.pem" ] || [ -z "$JONA_SIGNING_KEY" ]; then
+            if [ "$RELEASE" = "true" ]; then
+              echo "::error::A JONA_X release needs the signing key: the public half in include/jona_signing_key.h and the private half in the secret JONA_SIGNING_KEY (D703)."
+              exit 1
+            fi
+            echo "JONA_X is not signed (no signing key yet): a JONA board would refuse this file over Wi-Fi." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          umask 077
+          printf '%s\n' "$JONA_SIGNING_KEY" > "$RUNNER_TEMP/jona_signing.pem"
+          openssl dgst -sha256 -sign "$RUNNER_TEMP/jona_signing.pem" -out "$RUNNER_TEMP/app.sig" out/jona-x-app.bin
+          rm -f "$RUNNER_TEMP/jona_signing.pem"
+          openssl dgst -sha256 -verify "$RUNNER_TEMP/jona_public.pem" -signature "$RUNNER_TEMP/app.sig" out/jona-x-app.bin
+          base64 -w0 "$RUNNER_TEMP/app.sig" > out/jona-x-app.bin.sig
+          echo "Signed: jona-x-app.bin.sig (checked against the key built into this firmware)." >> "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/upload-artifact@v7
         if: steps.has.outputs.yes == 'true'
         with:
@@ -97,6 +124,7 @@ jobs:
             echo "- trmnl-x-*: TRMNL's firmware unchanged. jona-x-*: JONA's build (JONA_BUILD), when present."
             echo "- *-app.bin: the program image a board takes over Wi-Fi from JONA's board server."
             echo "- *-usb-flash.bin: the full image for flashing by USB."
+            echo "- jona-x-app.bin.sig: JONA's signature on jona-x-app.bin (base64); a JONA board installs nothing without it."
             echo
             echo "Based on TRMNL's firmware (https://github.com/usetrmnl/trmnl-firmware), GPL-3.0. Source: this repository at ${TAG}."
             echo
@@ -105,10 +133,11 @@ jobs:
             cat out/SHA256SUMS.txt
             echo '```'
           } > notes.md
+          cp out/SHA256SUMS.txt "out/SHA256SUMS-$ENV_NAME.txt"
+          shopt -s nullglob
+          FILES=(out/*.bin out/*.sig "out/SHA256SUMS-$ENV_NAME.txt")
           if gh release view "$TAG" >/dev/null 2>&1; then
-            cp out/SHA256SUMS.txt "out/SHA256SUMS-$ENV_NAME.txt"
-            gh release upload "$TAG" out/*.bin "out/SHA256SUMS-$ENV_NAME.txt" --clobber
+            gh release upload "$TAG" "${FILES[@]}" --clobber
           else
-            cp out/SHA256SUMS.txt "out/SHA256SUMS-$ENV_NAME.txt"
-            gh release create "$TAG" out/*.bin "out/SHA256SUMS-$ENV_NAME.txt" --title "$TAG" --notes-file notes.md --prerelease
+            gh release create "$TAG" "${FILES[@]}" --title "$TAG" --notes-file notes.md --prerelease
           fi

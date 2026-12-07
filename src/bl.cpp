@@ -21,6 +21,7 @@
 
 #ifdef JONA_BUILD
 #include <jona_board.h>
+#include <jona_ota.h>
 #endif
 
 // Fetches the screen from /api/display, shows it (or the error), then handles what the response asks for
@@ -50,6 +51,9 @@ void bl_init(void) {
   initPeripherals();
   WakeContext wake = readWakeContext();
   openPreferences();
+#ifdef JONA_BUILD
+  jonaBootGuard(); // a new version that never checks in goes back to the last one (may restart)
+#endif
   startBoardHardware(wake, init_time);
   if (wake.reason != ESP_SLEEP_WAKEUP_TIMER) showWakeLogo();
   logVersions();
