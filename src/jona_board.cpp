@@ -113,11 +113,15 @@ namespace {
 
   // The picture's address must be on the board's server: the same scheme and host, then a path (review F4).
   // A plain prefix would let "https://<server>.example.org/..." or "https://<server>@example.org/..." through.
+  // A scheme and a host read the same in any case, and the server spells its own address in lower case, so a
+  // server address typed at setup with a capital letter still matches.
   bool onBoardServer(const String &url) {
     String base = pendingBaseUrl;
     while (base.endsWith("/"))
       base.remove(base.length() - 1);
-    return base.length() > 0 && url.startsWith(base + "/");
+    if (base.isEmpty()) return false;
+    base += "/";
+    return url.length() > base.length() && url.substring(0, base.length()).equalsIgnoreCase(base);
   }
 
   // A PNG the size of the panel: the IHDR chunk follows the 8-byte signature
