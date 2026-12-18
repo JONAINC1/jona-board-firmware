@@ -9,8 +9,8 @@
 //   - jona-build refuses to attach a JONA_X file to a release.
 // To set it: paste the "-----BEGIN PUBLIC KEY-----" block (ECDSA P-256) between the quotes, one line per
 // line with "\n" at each line's end.
-#define JONA_SIGNING_PUBLIC_KEY_PEM \
-    "-----BEGIN PUBLIC KEY-----\n" \
-    "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEGQUwBPbbrwqs4D8/hIb/tzftux/Q\n" \
-    "3z6PwhwoOTSsDZQHDJ2jJweca1EG4wTKTNuF9Do+aXEbC53KnAky2hJiUQ==\n" \
-    "-----END PUBLIC KEY-----\n"
+#define JONA_SIGNING_PUBLIC_KEY_PEM                                                                                    \
+  "-----BEGIN PUBLIC KEY-----\n"                                                                                       \
+  "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEGQUwBPbbrwqs4D8/hIb/tzftux/Q\n"                                                 \
+  "3z6PwhwoOTSsDZQHDJ2jJweca1EG4wTKTNuF9Do+aXEbC53KnAky2hJiUQ==\n"                                                     \
+  "-----END PUBLIC KEY-----\n"
