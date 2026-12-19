@@ -29,7 +29,7 @@
 // JONA's build number. The version the board reports keeps TRMNL's three numbers first ("1.8.20-j1"):
 // JONA's board server reads the first three numbers to know which X behaviour to expect (1.8.19 and
 // later ask the server on a tap). Nine characters at most: the status log keeps the version in char[10].
-#define JONA_BUILD_NUMBER "j1"
+#define JONA_BUILD_NUMBER "j2"
 
 #undef FW_VERSION_STRING
 #define FW_VERSION_STRING                                                                                              \
