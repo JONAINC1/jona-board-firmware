@@ -23,7 +23,8 @@
 //   .github/workflows/build.yml, format.yml   also run on JONA's branches (jona/**)
 //   spec/spec/support/devices.rb       a Device for JONA_X (its simulator specs: spec/spec/jona/)
 //   sdkconfigs/sdkconfig.JONA_X        a copy of sdkconfig.TRMNL_X; jona-build fails if they differ
-// JONA's own code: include/jona_*.h, src/jona_*.cpp, lib/wificaptive/portal/jona/, scripts/jona/.
+// JONA's own code: include/jona_*.h, src/jona_*.cpp, lib/wificaptive/portal/jona/, scripts/jona/,
+// lib/trmnl/include/jona_trial.h (the boot guard's decision, tested natively in test/test_jona_trial/).
 
 // JONA's build number. The version the board reports keeps TRMNL's three numbers first ("1.8.20-j1"):
 // JONA's board server reads the first three numbers to know which X behaviour to expect (1.8.19 and
@@ -72,8 +73,12 @@
 // Signed updates and the boot guard (D701, D703): src/jona_ota.cpp. A new version is on trial until its first
 // good check-in; if it has not checked in after JONA_TRIAL_MAX_WAKES wakes, the board goes back to the version in
 // the other slot. The NVS keys are in the "data" namespace and cleared by a reset like the rest of it.
+// PREFERENCES_JONA_SEEN is the slot whose version last checked in: a set-up board that boots a version from any
+// other slot with no trial recorded (installed by TRMNL's firmware or by USB, which start none) puts it on trial
+// itself, so the very first JONA build on a board is guarded too (review of 18 Dec 2026, finding 1).
 #define JONA_TRIAL_MAX_WAKES           6
 #define PREFERENCES_JONA_TRIAL         "jona_trial"
 #define PREFERENCES_JONA_TRIAL_WAKES   "jona_trial_n"
+#define PREFERENCES_JONA_SEEN          "jona_seen"
 
 #endif // JONA_BUILD_H

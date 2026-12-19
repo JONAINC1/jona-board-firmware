@@ -41,7 +41,10 @@ bool jonaStreamToUpdate(HTTPClient *https, size_t contentLength);
 ///        jonaBootGuard() early in every wake counts the wakes the new version has had without a good
 ///        check-in, and after JONA_TRIAL_MAX_WAKES switches back to the version in the other slot and
 ///        restarts; jonaTrialPassed() is called after a good check-in and ends the trial.
-///        It cannot catch a version that fails before jonaBootGuard() runs (that needs USB).
+///        A version installed by a firmware that starts no trial (TRMNL's own, or a USB flash) puts itself on
+///        trial at its first wake on a set-up board (lib/trmnl/include/jona_trial.h), so the first JONA build
+///        on a board is guarded too. It cannot catch a version that fails before jonaBootGuard() runs (that
+///        needs USB), nor one that hangs without restarting.
 void jonaTrialStart(const esp_partition_t *newPartition);
 void jonaBootGuard(void);
 void jonaTrialPassed(void);

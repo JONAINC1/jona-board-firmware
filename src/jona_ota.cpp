@@ -8,6 +8,7 @@
 #include <globals.h>
 #include <jona_ota.h>
 #include <jona_signing_key.h>
+#include <jona_trial.h>
 #include <mbedtls/base64.h>
 #include <mbedtls/pk.h>
 #include <trmnl_log.h>
@@ -141,25 +142,44 @@ void jonaTrialStart(const esp_partition_t *newPartition) {
   Log_info("JONA: trial of the new version in %s begins", newPartition->label);
 }
 
-void jonaTrialPassed(void) {
+static void endTrial(const char *why) {
   if (preferences.getString(PREFERENCES_JONA_TRIAL, "").length() == 0) return;
   preferences.remove(PREFERENCES_JONA_TRIAL);
   preferences.remove(PREFERENCES_JONA_TRIAL_WAKES);
-  Log_info("JONA: the new version checked in; its trial is over");
+  Log_info("JONA: the trial is over (%s)", why);
+}
+
+void jonaTrialPassed(void) {
+  // The slot whose version has checked in; written only when it changes, to spare the flash
+  const esp_partition_t *running = esp_ota_get_running_partition();
+  if (running && preferences.getString(PREFERENCES_JONA_SEEN, "") != running->label) {
+    preferences.putString(PREFERENCES_JONA_SEEN, running->label);
+  }
+  endTrial("the new version checked in");
 }
 
 void jonaBootGuard(void) {
-  String trial = preferences.getString(PREFERENCES_JONA_TRIAL, "");
-  if (trial.length() == 0) return;
   const esp_partition_t *running = esp_ota_get_running_partition();
-  if (!running || trial != running->label) {
-    // Running something else than the version on trial (a USB flash, or already switched back): no trial
-    jonaTrialPassed();
+  if (!running) return;
+  // The decision is in lib/trmnl/include/jona_trial.h, tested natively (test/test_jona_trial). In short: a
+  // recorded trial for this slot is counted; none recorded, and this slot never checked in on a set-up board
+  // (TRMNL's firmware or a USB flash installed it), starts one; a trial for another slot ends.
+  String trial = preferences.getString(PREFERENCES_JONA_TRIAL, "");
+  String seen = preferences.getString(PREFERENCES_JONA_SEEN, "");
+  JonaGuardDecision d =
+    jonaGuardDecide(trial.c_str(), seen.c_str(), running->label, preferences.isKey(PREFERENCES_API_KEY),
+                    preferences.getUChar(PREFERENCES_JONA_TRIAL_WAKES, 0), JONA_TRIAL_MAX_WAKES);
+  if (d.startTrial) jonaTrialStart(running);
+  if (d.action == JonaGuardAction::Nothing) return;
+  if (d.action == JonaGuardAction::EndTrial) {
+    // Not the slot on trial (a USB flash, or the bootloader fell back to this one): that trial is over. This
+    // slot is not marked as checked in: if it never has, the next wake puts it on trial itself.
+    endTrial("running another slot than the one on trial");
     return;
   }
-  uint8_t wakes = preferences.getUChar(PREFERENCES_JONA_TRIAL_WAKES, 0) + 1;
+  uint8_t wakes = d.wakes;
   preferences.putUChar(PREFERENCES_JONA_TRIAL_WAKES, wakes);
-  if (wakes <= JONA_TRIAL_MAX_WAKES) {
+  if (d.action == JonaGuardAction::Count) {
     Log_info("JONA: new version on trial, wake %u of %u", (unsigned)wakes, (unsigned)JONA_TRIAL_MAX_WAKES);
     return;
   }
@@ -172,12 +192,15 @@ void jonaBootGuard(void) {
   }
   Log_error("JONA: the new version never checked in after %u wakes; going back to %s (%s)", (unsigned)wakes,
             previous->label, desc.version);
+  // The trial ends only once the switch back is written; if it fails, the next wake tries again
+  if (esp_ota_set_boot_partition(previous) != ESP_OK) {
+    Log_error("JONA: could not switch back to %s; staying on this version for now", previous->label);
+    return;
+  }
   preferences.remove(PREFERENCES_JONA_TRIAL);
   preferences.remove(PREFERENCES_JONA_TRIAL_WAKES);
-  if (esp_ota_set_boot_partition(previous) == ESP_OK) {
-    delay(200);
-    esp_restart();
-  }
+  delay(200);
+  esp_restart();
 }
 
 #endif // JONA_BUILD
